@@ -85,10 +85,12 @@ const Onboarding = () => {
       await generateWebsite(business.id);
       localStorage.setItem("businessId", business.id);
       navigate("/editor");
+
     } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
+  setError(err?.error || err?.message || "Something went wrong.");
+}
+
+ finally {  setSaving(false);
     }
   };
 
