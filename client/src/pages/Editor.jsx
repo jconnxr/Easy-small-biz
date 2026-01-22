@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import {
   fetchWebsite,
@@ -82,6 +83,8 @@ const Editor = () => {
     try {
       await updateBusiness(businessId, {
         name: business.name,
+        contact_method: business.contact_method,
+        desired_action: business.desired_action,
         phone: business.phone,
         hours: business.hours,
         location: business.location,
@@ -91,7 +94,7 @@ const Editor = () => {
       await saveWebsite(businessId, content);
       setStatus("Saved.");
     } catch (err) {
-      setStatus(err.message);
+      setStatus(err?.error || err?.message || "Something went wrong. " );
     }
   };
 
