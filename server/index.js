@@ -11,6 +11,16 @@ const port = process.env.PORT || 3001;
 
 app.use(cors({ origin: "http://localhost:5173" }));
 app.use(express.json());
+
+function requireFields(body, fields) {
+  for (const field of fields) {
+    if (!body[field]) {
+      return field;
+    }
+  }
+  return null;
+}
+
 app.use(morgan("dev"));
 
 const now = () => new Date().toISOString();
@@ -68,9 +78,13 @@ app.get("/api/health", (req, res) => {
 app.post("/api/business", (req, res) => {
   const { name, type } = req.body;
 
-  if (!name || !type) {
-    return res.status(400).json({ error: "Name and type are required." });
+  const missingField = requireFields(req.body, ["name", "type"]);
+  if (missingField) {
+    return res.status(400).json({
+      error: `${missingField} is required.`,
+    });
   }
+  
 
   const insert = db.prepare(
     `
