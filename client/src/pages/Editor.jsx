@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import {
   fetchWebsite,
@@ -25,25 +24,51 @@ const Editor = () => {
   const businessId = localStorage.getItem("businessId");
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const data = await fetchWebsite(businessId);
-        setBusiness(data.business);
-        setContent(data.website?.content || null);
-      } catch (err) {
-        setStatus(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const load = async () => {
+    try {
+      const data = await fetchWebsite(businessId);
+      setBusiness(data.business);
+      setContent(data.website?.content || null);
+    } catch (err) {
+      const cachedRaw = localStorage.getItem("editorState");
 
-    if (businessId) {
-      load();
-    } else {
+      if (cachedRaw) {
+        try {
+          const cached = JSON.parse(cachedRaw);
+          if (cached.business && cached.content) {
+            setBusiness(cached.business);
+            setContent(cached.content);
+            setStatus("Recovered unsaved changes.");
+            return;
+          }
+        } catch {
+          // fall through
+        }
+      }
+
+      setStatus(err.message);
+    } finally {
       setLoading(false);
-      setStatus("No business found. Please complete onboarding.");
     }
-  }, [businessId]);
+  };
+
+  if (businessId) {
+    load();
+  } else {
+    setLoading(false);
+    setStatus("No business found. Please complete onboarding.");
+  }
+}, [businessId]);
+
+useEffect(() => {
+  if (business && content) {
+    localStorage.setItem(
+      "editorState",
+      JSON.stringify({ business, content })
+    );
+  }
+}, [business, content]);
+
 
   const handleBusinessChange = (field, value) => {
     setBusiness((prev) => ({ ...prev, [field]: value }));
