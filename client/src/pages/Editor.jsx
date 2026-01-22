@@ -21,6 +21,8 @@ const Editor = () => {
     message: ""
   });
 
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
+
   const businessId = localStorage.getItem("businessId");
 
   useEffect(() => {
@@ -124,16 +126,23 @@ useEffect(() => {
   };
 
   const handleLeadSubmit = async (event) => {
-    event.preventDefault();
-    setLeadStatus("");
-    try {
-      await submitLead({ businessId, ...leadForm });
-      setLeadStatus("Submitted. We'll reach out soon.");
-      setLeadForm({ name: "", contactInfo: "", message: "" });
-    } catch (err) {
-      setLeadStatus(err.message);
-    }
-  };
+  event.preventDefault();
+  if (leadSubmitting) return;
+
+  setLeadSubmitting(true);
+  setLeadStatus("");
+
+  try {
+    await submitLead({ businessId, ...leadForm });
+    setLeadStatus("Submitted. We'll reach out soon.");
+    setLeadForm({ name: "", contactInfo: "", message: "" });
+  } catch (err) {
+    setLeadStatus(err?.error || err?.message || "Submission failed.");
+  } finally {
+    setLeadSubmitting(false);
+  }
+};
+
 
   const handleNeedHelp = async () => {
     setStatus("");
@@ -353,8 +362,12 @@ useEffect(() => {
                   }
                 />
               </label>
-              <button className="button" type="submit">
-                Submit
+              <button
+                 className="button"
+                 type="submit"
+                 disabled={leadSubmitting}
+              >
+                 {leadSubmitting ? "Submitting..." : "Submit"}
               </button>
             </form>
             {leadStatus && <p>{leadStatus}</p>}
