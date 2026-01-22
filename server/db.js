@@ -9,6 +9,8 @@ const __dirname = path.dirname(__filename);
 const dbPath = process.env.DB_PATH || path.join(__dirname, "data", "app.db");
 const db = new Database(dbPath);
 
+// ---- SCHEMA BOOTSTRAP (V1.2) ----
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS business (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,5 +54,6 @@ db.exec(`
     FOREIGN KEY (business_id) REFERENCES business(id)
   );
 `);
+// ---- END SCHEMA BOOTSTRAP ----
 
 export default db;
