@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+ import React, { useEffect, useState } from "react";
 import {
   fetchWebsite,
   saveWebsite,
@@ -7,12 +7,30 @@ import {
   flagNeedHelp
 } from "../api.js";
 
+const DEFAULT_CONTENT = {
+  hero: {
+    businessName: "",
+    valueStatement: "",
+  },
+  services: [],
+  howItWorks: [],
+  trust: [],
+  primaryConversion: {
+    type: "contact",
+  },
+  footer: {
+    phone: "",
+    hours: "",
+    location: "",
+  },
+};
+
 const emptyService = () => ({ title: "", description: "" });
 
 const Editor = () => {
   const [loading, setLoading] = useState(true);
   const [business, setBusiness] = useState(null);
-  const [content, setContent] = useState(null);
+  const [content, setContent] = useState(DEFAULT_CONTENT);
   const [status, setStatus] = useState("");
   const [leadStatus, setLeadStatus] = useState("");
   const [leadForm, setLeadForm] = useState({
@@ -21,38 +39,49 @@ const Editor = () => {
     message: ""
   });
 
+  const [lastSavedContent, setLastSavedContent] = useState(null);
+
+  const [dirty, setDirty] = useState(false);
+
+  const [validationError, setValidationError] = useState("");
+
   const [leadSubmitting, setLeadSubmitting] = useState(false);
 
   const businessId = localStorage.getItem("businessId");
 
   useEffect(() => {
   const load = async () => {
-    try {
-      const data = await fetchWebsite(businessId);
-      setBusiness(data.business);
-      setContent(data.website?.content || null);
-    } catch (err) {
-      const cachedRaw = localStorage.getItem("editorState");
+  try {
+    const data = await fetchWebsite(businessId);
+    setBusiness(data.business);
 
-      if (cachedRaw) {
-        try {
-          const cached = JSON.parse(cachedRaw);
-          if (cached.business && cached.content) {
-            setBusiness(cached.business);
-            setContent(cached.content);
-            setStatus("Recovered unsaved changes.");
-            return;
-          }
-        } catch {
-          // fall through
-        }
-      }
+    const normalizedContent = {
+      ...DEFAULT_CONTENT,
+      ...(data.website?.content || {}),
+      hero: {
+        ...DEFAULT_CONTENT.hero,
+        ...(data.website?.content?.hero || {}),
+      },
+      footer: {
+        ...DEFAULT_CONTENT.footer,
+        ...(data.website?.content?.footer || {}),
+      },
+      primaryConversion: {
+        ...DEFAULT_CONTENT.primaryConversion,
+        ...(data.website?.content?.primaryConversion || {}),
+      },
+    };
 
-      setStatus(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setContent(normalizedContent); 
+    setLastSavedContent(JSON.stringify(normalizedContent));
+    setDirty(false);
+
+  } catch (err) {
+    setStatus(err.message);
+  } finally {
+    setLoading(false);
+  }
+};
 
   if (businessId) {
     load();
@@ -71,6 +100,24 @@ useEffect(() => {
   }
 }, [business, content]);
 
+useEffect(() => {
+  if (!content || !lastSavedContent) return;
+
+  const current = JSON.stringify(content);
+  setDirty(current !== lastSavedContent);
+}, [content, lastSavedContent]);
+
+useEffect(() => {
+  if (!content) return;
+
+  if (content.services.length < 3) {
+    setValidationError("Please add at least 3 services.");
+  } else if (content.services.length > 6) {
+    setValidationError("You can add up to 6 services only.");
+  } else {
+    setValidationError("");
+  }
+}, [content]);
 
   const handleBusinessChange = (field, value) => {
     setBusiness((prev) => ({ ...prev, [field]: value }));
@@ -106,24 +153,33 @@ useEffect(() => {
   };
 
   const handleSave = async () => {
-    setStatus("");
-    try {
-      await updateBusiness(businessId, {
-        name: business.name,
-        contact_method: business.contact_method,
-        desired_action: business.desired_action,
-        phone: business.phone,
-        hours: business.hours,
-        location: business.location,
-        value_statement: business.value_statement,
-        services: content.services
-      });
-      await saveWebsite(businessId, content);
-      setStatus("Saved.");
-    } catch (err) {
-      setStatus(err?.error || err?.message || "Something went wrong. " );
-    }
-  };
+  if (validationError) {
+    setStatus(validationError);
+    return;
+  }
+
+  setStatus("");
+  try {
+    await updateBusiness(businessId, {
+      name: business.name,
+      contact_method: business.contact_method,
+      desired_action: business.desired_action,
+      phone: business.phone,
+      hours: business.hours,
+      location: business.location,
+      value_statement: business.value_statement,
+      services: content.services
+    });
+
+    await saveWebsite(businessId, content);
+
+    setStatus("Saved.");
+    setLastSavedContent(JSON.stringify(content));
+    setDirty(false);
+  } catch (err) {
+    setStatus(err?.error || err?.message || "Something went wrong.");
+  }
+};
 
   const handleLeadSubmit = async (event) => {
   event.preventDefault();
@@ -229,53 +285,81 @@ useEffect(() => {
           </label>
 
           <h3>Services (3-6)</h3>
-          {content.services.map((service, index) => (
-            <div key={`${service.title}-${index}`} className="card">
-              <label>
-                Service title
-                <input
-                  className="input"
-                  value={service.title}
-                  onChange={(event) =>
-                    handleServiceChange(index, "title", event.target.value)
-                  }
-                />
-              </label>
-              <label>
-                Description
-                <textarea
-                  className="input"
-                  rows="2"
-                  value={service.description}
-                  onChange={(event) =>
-                    handleServiceChange(
-                      index,
-                      "description",
-                      event.target.value
-                    )
-                  }
-                />
-              </label>
-            </div>
-          ))}
+{content.services.length === 0 ? (
+  <p className="muted">No services added yet.</p>
+) : (
+  content?.services?.map((service, index) => (
+    <div key={index} className="card">
+      <label>
+        Service title
+        <input
+          className="input"
+          value={service.title}
+          onChange={(event) =>
+            handleServiceChange(index, "title", event.target.value)
+          }
+        />
+      </label>
+
+      <label>
+        Description
+        <textarea
+          className="input"
+          rows="2"
+          value={service.description}
+          onChange={(event) =>
+            handleServiceChange(
+              index,
+              "description",
+              event.target.value
+            )
+          }
+        />
+      </label>
+<button
+  className="button secondary"
+  onClick={() => removeService(index)}
+  disabled={content.services.length <= 3}
+  style={{ marginTop: 8 }}
+>
+  Remove Service
+</button>
+    </div>
+  ))
+)}
+
           <button className="button secondary" onClick={addService}>
             Add Service
           </button>
 
-          <div style={{ marginTop: 16 }}>
-            <button className="button" onClick={handleSave}>
-              Save Updates
-            </button>
-            <button
-              className="button secondary"
-              style={{ marginLeft: 12 }}
-              onClick={handleNeedHelp}
-            >
-              Need Help?
-            </button>
+     <div style={{ marginTop: 16 }}>
+        <button
+         className="button"
+         onClick={handleSave}
+         disabled={!dirty || !!validationError}
+      >
+         {dirty ? "Save Updates" : "Saved"}
+       </button>
+
+        <button
+         className="button secondary"
+         style={{ marginLeft: 12 }}
+         onClick={handleNeedHelp}
+        >
+            Need Help
+          </button>
           </div>
           {status && <p>{status}</p>}
         </div>
+
+       {validationError && (
+       <p style={{ color: "#d33", marginTop: 8 }}>
+       {validationError}
+        </p>
+     )}
+
+     {status && <p>{status}</p>}
+
 
         <div className="preview">
           <section className="section hero">
