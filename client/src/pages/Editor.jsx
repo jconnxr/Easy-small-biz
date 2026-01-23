@@ -152,6 +152,13 @@ useEffect(() => {
     }));
   };
 
+const removeService = (index) => {
+  setContent((prev) => ({
+    ...prev,
+    services: prev.services.filter((_, i) => i !== index),
+  }));
+};
+
   const handleSave = async () => {
   if (validationError) {
     setStatus(validationError);
