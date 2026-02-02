@@ -1,0 +1,142 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { saveWebsite, updateBusiness } from "../api";
+
+const Onboarding = () => {
+  const navigate = useNavigate();
+  const businessId = localStorage.getItem("businessId");
+
+  const [form, setForm] = useState({
+    businessName: "",
+    valueStatement: "",
+    businessType: "professional", // professional | booking | products
+    services: ["", "", ""],
+  });
+
+  const handleChange = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleServiceChange = (index, value) => {
+    const next = [...form.services];
+    next[index] = value;
+    setForm((prev) => ({ ...prev, services: next }));
+  };
+
+  const buildWebsiteContent = () => {
+    return {
+      hero: {
+        businessName: form.businessName,
+        valueStatement: form.valueStatement,
+        primaryCta:
+          form.businessType === "booking"
+            ? "Book Now"
+            : form.businessType === "products"
+            ? "Shop Now"
+            : "Contact Us",
+      },
+
+      services: form.services
+        .filter((s) => s.trim())
+        .map((title) => ({
+          title,
+          description: "",
+        })),
+
+      primaryConversion: {
+        type:
+          form.businessType === "booking"
+            ? "booking"
+            : form.businessType === "products"
+            ? "products"
+            : "contact",
+      },
+
+      sections: {
+        hero: true,
+        services: true,
+        howItWorks: form.businessType !== "products",
+        trust: true,
+        primaryConversion: true,
+      },
+
+      howItWorks:
+        form.businessType === "booking"
+          ? ["Choose a service", "Pick a time", "Confirm booking"]
+          : [],
+
+      trust: ["Trusted locally", "Fast response", "Quality service"],
+
+      footer: {},
+    };
+  };
+
+  const handleSubmit = async () => {
+    const content = buildWebsiteContent();
+
+    await updateBusiness(businessId, {
+      name: form.businessName,
+      value_statement: form.valueStatement,
+    });
+
+    await saveWebsite(businessId, content);
+
+    navigate("/editor");
+  };
+
+  return (
+    <div className="container">
+      <h2>Business Setup</h2>
+
+      <label>
+        Business name
+        <input
+          className="input"
+          value={form.businessName}
+          onChange={(e) => handleChange("businessName", e.target.value)}
+        />
+      </label>
+
+      <label>
+        Value statement
+        <textarea
+          className="input"
+          rows={3}
+          value={form.valueStatement}
+          onChange={(e) => handleChange("valueStatement", e.target.value)}
+        />
+      </label>
+
+      <label>
+        Website type
+        <select
+          className="input"
+          value={form.businessType}
+          onChange={(e) => handleChange("businessType", e.target.value)}
+        >
+          <option value="professional">Professional Website</option>
+          <option value="booking">Booking Website</option>
+          <option value="products">Product / Storefront</option>
+        </select>
+      </label>
+
+      <h3>Services</h3>
+
+      {form.services.map((service, i) => (
+        <input
+          key={i}
+          className="input"
+          placeholder={`Service ${i + 1}`}
+          value={service}
+          onChange={(e) => handleServiceChange(i, e.target.value)}
+        />
+      ))}
+
+      <button className="button" onClick={handleSubmit}>
+        Generate Website
+      </button>
+    </div>
+  );
+};
+
+export default Onboarding;

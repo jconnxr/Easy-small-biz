@@ -1,0 +1,225 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import "../styles/onboarding.css";
+
+const QUESTIONS = [
+  { id: "name", text: "What is your business name?", type: "text", required: true },
+
+  {
+    id: "businessType",
+    text: "Which best describes what your business does?",
+    type: "select",
+    options: [
+      "Services for customers",
+      "Sell physical products",
+      "Food / drinks",
+      "Online / digital business",
+      "Something else",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "hasWebsite",
+    text: "Do you currently have a website?",
+    type: "select",
+    options: [
+      "Yes, and I like it",
+      "Yes, but it needs improvement",
+      "No, I don’t have one",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "discovery",
+    text: "How do customers usually find or contact you today?",
+    type: "multiselect",
+    options: [
+      "Phone calls",
+      "Text messages",
+      "Walk-ins",
+      "Social media",
+      "Google search",
+      "Online orders",
+      "Appointments",
+      "Referrals",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "goals",
+    text: "What do you want this website to do for your business?",
+    type: "multiselect",
+    options: [
+      "Help customers understand what we do",
+      "Make us look more professional",
+      "Get more calls or messages",
+      "Let customers book appointments",
+      "Let customers buy or order online",
+      "Reduce back-and-forth with customers",
+      "I’m not sure yet",
+    ],
+  },
+
+  {
+    id: "availability",
+    text: "Do customers need to interact with your availability?",
+    type: "select",
+    options: [
+      "Yes, they need to choose a time",
+      "Sometimes, but it’s flexible",
+      "No, they just contact us",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "payments",
+    text: "Do you need to collect payment through your website?",
+    type: "select",
+    options: [
+      "Yes, payment is required",
+      "Sometimes (deposit or partial)",
+      "No, payment happens elsewhere",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "followups",
+    text: "Do orders or requests need confirmations or follow-ups?",
+    type: "select",
+    options: ["Yes, every time", "Sometimes", "No", "Not sure"],
+  },
+
+  {
+    id: "automation",
+    text: "How important is automation for your business?",
+    type: "select",
+    options: [
+      "Very important — save time",
+      "Nice to have",
+      "Not important",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "management",
+    text: "How do you usually manage customer requests today?",
+    type: "select",
+    options: [
+      "Manually (calls, texts, notes)",
+      "A mix of manual and tools",
+      "Using software already",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "automationHelp",
+    text: "Would it be helpful if your website handled more of this automatically?",
+    type: "select",
+    options: ["Yes, absolutely", "Maybe over time", "No, keep it simple", "Not sure"],
+  },
+
+  {
+    id: "handsOn",
+    text: "How hands-on do you want to be after the website is live?",
+    type: "select",
+    options: [
+      "Minimal — I want it to run itself",
+      "Some control is fine",
+      "Very hands-on",
+      "Not sure",
+    ],
+  },
+
+  {
+    id: "valueStatement",
+    text: "How would you describe your business in one sentence? (Optional)",
+    type: "text",
+    optional: true,
+  },
+];
+
+export default function Onboarding() {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState({});
+
+  const question = QUESTIONS[step];
+
+  const updateAnswer = (value) => {
+    setAnswers({ ...answers, [question.id]: value });
+  };
+
+  const next = () => {
+    if (question.required && !answers[question.id]) return;
+    if (step < QUESTIONS.length - 1) setStep(step + 1);
+    else navigate("/editor");
+  };
+
+  const back = () => step > 0 && setStep(step - 1);
+
+  return (
+    <div className="onboarding-wrapper">
+      <button className="home-btn" onClick={() => navigate("/")}>← Home</button>
+
+      <div className="onboarding-card fade">
+        <div className="step-indicator">Step {step + 1} of {QUESTIONS.length}</div>
+        <h2>{question.text}</h2>
+
+        {question.type === "text" && (
+          <input
+            className="input"
+            value={answers[question.id] || ""}
+            onChange={(e) => updateAnswer(e.target.value)}
+          />
+        )}
+
+        {question.type === "select" && (
+          <select
+            className="input"
+            value={answers[question.id] || ""}
+            onChange={(e) => updateAnswer(e.target.value)}
+          >
+            <option value="">Select an option</option>
+            {question.options.map((opt) => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
+        )}
+
+        {question.type === "multiselect" && (
+          <div className="options">
+            {question.options.map((opt) => (
+              <label key={opt}>
+                <input
+                  type="checkbox"
+                  checked={(answers[question.id] || []).includes(opt)}
+                  onChange={(e) => {
+                    const prev = answers[question.id] || [];
+                    updateAnswer(
+                      e.target.checked
+                        ? [...prev, opt]
+                        : prev.filter((v) => v !== opt)
+                    );
+                  }}
+                />
+                {opt}
+              </label>
+            ))}
+          </div>
+        )}
+
+        <div className="nav-buttons">
+          <button className="btn secondary" onClick={back}>Back</button>
+          <button className="btn primary" onClick={next}>Next</button>
+        </div>
+      </div>
+    </div>
+  );
+}

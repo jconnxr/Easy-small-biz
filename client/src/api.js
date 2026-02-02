@@ -1,91 +1,50 @@
-const API_BASE = "http://localhost:3001/api";
+const API = "http://localhost:3001/api";
 
-export const createBusiness = async ({ name, type }) => {
-  const response = await fetch(`${API_BASE}/business`, {
+export async function updateBusiness(businessId, data) {
+  const res = await fetch(`${API}/business/${businessId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, type })
+    body: JSON.stringify(data),
   });
 
-  if (!response.ok) {
-    throw new Error("Unable to create business.");
-  }
+  if (!res.ok) throw new Error("Unable to save onboarding");
+}
 
-  return response.json();
-};
-
-export const updateBusiness = async (businessId, payload) => {
-  const response = await fetch(`${API_BASE}/business/${businessId}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+export async function generateWebsite(businessId) {
+  const res = await fetch(`${API}/website/generate/${businessId}`, {
+    method: "POST",
   });
 
-  if (!response.ok) {
-    throw new Error("Unable to save onboarding.");
-  }
+  if (!res.ok) throw new Error("Unable to generate website");
+}
 
-  return response.json();
-};
-
-export const generateWebsite = async (businessId) => {
-  const response = await fetch(`${API_BASE}/website/${businessId}`, {
-    method: "POST"
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to generate website.");
-  }
-
-  return response.json();
-};
-
-export const fetchWebsite = async (businessId) => {
-  const response = await fetch(`${API_BASE}/website/${businessId}`);
-
-  if (!response.ok) {
-    throw new Error("Unable to fetch website.");
-  }
-
-  return response.json();
-};
-
-export const saveWebsite = async (businessId, content) => {
-  const response = await fetch(`${API_BASE}/website/${businessId}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content })
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to save website.");
-  }
-
-  return response.json();
-};
-
-export const submitLead = async (payload) => {
-  const response = await fetch(`${API_BASE}/leads`, {
+export async function saveWebsite(businessId, content) {
+  const res = await fetch(`${API}/website/${businessId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(content),
   });
 
-  if (!response.ok) {
-    throw new Error("Unable to submit lead.");
-  }
+  if (!res.ok) throw new Error("Unable to save website");
+}
 
-  return response.json();
-};
+export async function fetchWebsite(businessId) {
+  const res = await fetch(`${API}/website/${businessId}`);
+  if (!res.ok) throw new Error("Unable to fetch website");
+  return res.json();
+}
 
-export const flagNeedHelp = async (businessId) => {
-  const response = await fetch(`${API_BASE}/help/${businessId}`, {
-    method: "POST"
+/**
+ * Refine value statement using full onboarding context.
+ * Server acts as editor: preserves voice, clarifies from context, no hype.
+ */
+export async function refineValueStatement(rawText, context) {
+  const res = await fetch(`${API}/ai/enhance-copy`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rawText, context }),
   });
-
-  if (!response.ok) {
-    throw new Error("Unable to flag help request.");
-  }
-
-  return response.json();
-};
+  if (!res.ok) throw new Error("Unable to refine message");
+  const data = await res.json();
+  return data.enhanced;
+}

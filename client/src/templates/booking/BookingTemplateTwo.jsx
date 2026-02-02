@@ -1,0 +1,83 @@
+export default function BookingTemplateTwo({ content = {} }) {
+  const {
+    brand = {},
+    hero = {},
+    about = {},
+    whyUs = {},
+    process = [],
+    services = [],
+    footer = {},
+  } = content;
+
+  const bullets = Array.isArray(whyUs.bullets) ? whyUs.bullets : [];
+  const serviceList = Array.isArray(services) ? services : [];
+
+  return (
+    <div className="preview">
+      <header className="template-header">
+        <div className="template-header-brand">
+          <div className="template-logo-placeholder" aria-hidden />
+          <span className="template-header-brand-name">{brand.name}</span>
+        </div>
+        <nav className="template-header-nav">
+          <a href="/">Home</a>
+          <a href="/services">Services</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+        </nav>
+      </header>
+
+      <section className="template-section">
+        <h2>What We Offer</h2>
+        <div className="product-grid">
+          {serviceList.map((s, i) => (
+            <div key={i} className="product-card">
+              {s}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="template-section">
+        <h2>How It Works</h2>
+        <ol className="template-process">
+          {process.map((step, i) => (
+            <li key={i}>{step}</li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="template-hero-compact">
+        <h2>{hero.headline}</h2>
+        <p>{hero.subtext}</p>
+        <button type="button" className="button primary">
+          {hero.cta}
+        </button>
+      </section>
+
+      <section className="template-section">
+        <h2>{whyUs.title}</h2>
+        {whyUs.body && <p>{whyUs.body}</p>}
+        <ul className="template-bullets">
+          {bullets.map((b, i) => (
+            <li key={i}>{b}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="template-section">
+        <h2>{about.title}</h2>
+        <p>{about.body}</p>
+      </section>
+
+      <footer className="template-footer">
+        <p className="template-footer-brand">{brand.name}</p>
+        <div className="template-footer-contact">
+          <span>{footer.phone}</span>
+          <span>{footer.email}</span>
+          <span>{footer.address}</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,22 +1,72 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useScrollPosition } from "../components/landing/useScrollPosition";
+import { useExplainerState } from "../components/landing/useExplainerState";
+import { playLandingSnap, playLandingClick } from "../components/landing/landingSound";
+import LandingContextHeader from "../components/landing/LandingContextHeader";
+import LandingHero from "../components/landing/LandingHero";
+import LandingLiveAssembly from "../components/landing/LandingLiveAssembly";
+import LandingHowItWorks from "../components/landing/LandingHowItWorks";
+import LandingWhyDifferent from "../components/landing/LandingWhyDifferent";
+import LandingCta from "../components/landing/LandingCta";
+import "../components/landing/landing.css";
 
-const Landing = () => {
+export default function Landing() {
+  const navigate = useNavigate();
+  const sectionRefs = useRef([]);
+  const scrollY = useScrollPosition();
+  const { step, assemblyPhase } = useExplainerState(sectionRefs);
+
+  const prevStepRef = useRef(-1);
+  useEffect(() => {
+    if (prevStepRef.current >= 0 && step !== prevStepRef.current) {
+      playLandingSnap();
+    }
+    prevStepRef.current = step;
+  }, [step]);
+
+  const goToOnboarding = () => {
+    playLandingClick();
+    navigate("/onboarding");
+  };
+
   return (
-    <div className="container">
-      <div className="card">
-        <span className="pill">Contact / Booking Websites</span>
-        <h1>Build a complete small business website in minutes.</h1>
-        <p>
-          Answer a few guided questions and instantly generate a single-page
-          website that captures leads and booking requests.
-        </p>
-        <Link className="button" to="/onboarding">
-          Start Guided Setup
-        </Link>
+    <main className="landing-page">
+      <LandingContextHeader />
+      <div
+        ref={(el) => (sectionRefs.current[0] = el)}
+        className="landing-section"
+      >
+        <LandingHero onCta={goToOnboarding} scrollY={scrollY} />
       </div>
-    </div>
-  );
-};
 
-export default Landing;
+      <div
+        ref={(el) => (sectionRefs.current[1] = el)}
+        className="landing-section"
+      >
+        <LandingLiveAssembly assemblyPhase={assemblyPhase} />
+      </div>
+
+      <div
+        ref={(el) => (sectionRefs.current[2] = el)}
+        className="landing-section"
+      >
+        <LandingHowItWorks scrollY={scrollY} />
+      </div>
+
+      <div
+        ref={(el) => (sectionRefs.current[3] = el)}
+        className="landing-section"
+      >
+        <LandingWhyDifferent />
+      </div>
+
+      <div
+        ref={(el) => (sectionRefs.current[4] = el)}
+        className="landing-section"
+      >
+        <LandingCta onCta={goToOnboarding} />
+      </div>
+    </main>
+  );
+}

@@ -1,479 +1,356 @@
- import React, { useEffect, useState } from "react";
-import {
-  fetchWebsite,
-  saveWebsite,
-  updateBusiness,
-  submitLead,
-  flagNeedHelp
-} from "../api.js";
+import React, { useEffect, useState } from "react";
+import { fetchWebsite, saveWebsite } from "../api";
 
-const DEFAULT_CONTENT = {
-  hero: {
-    businessName: "",
-    valueStatement: "",
-  },
-  services: [],
-  howItWorks: [],
-  trust: [],
-  primaryConversion: {
-    type: "contact",
-  },
-  footer: {
-    phone: "",
-    hours: "",
-    location: "",
-  },
+import BookingTemplateOne from "../templates/booking/BookingTemplateOne";
+import BookingTemplateTwo from "../templates/booking/BookingTemplateTwo";
+import BookingTemplateThree from "../templates/booking/BookingTemplateThree";
+
+import ProductTemplateOne from "../templates/product/ProductTemplateOne";
+import ProductTemplateTwo from "../templates/product/ProductTemplateTwo";
+import ProductTemplateThree from "../templates/product/ProductTemplateThree";
+
+import FoodTemplateOne from "../templates/food/FoodTemplateOne";
+import FoodTemplateTwo from "../templates/food/FoodTemplateTwo";
+import FoodTemplateThree from "../templates/food/FoodTemplateThree";
+
+import { Link } from "react-router-dom";
+import PreviewRouter from "../preview/PreviewRouter";
+
+import TEMPLATE_DEFAULTS from "../utils/templateDefaults";
+
+const JJ_SITE_URL = "https://jj-systems-group.vercel.app";
+const JJ_CONTACT_EMAIL = "mailto:hello@jjsystemsgroup.com";
+import EditorContentPanel from "./EditorContentPanel";
+
+/* --------------------------------------------------
+   CONTENT NORMALIZER
+-------------------------------------------------- */
+
+function normalizeContent(raw = {}) {
+  return {
+    ...TEMPLATE_DEFAULTS,
+    ...raw,
+    brand: { ...TEMPLATE_DEFAULTS.brand, ...(raw.brand || {}) },
+    hero: { ...TEMPLATE_DEFAULTS.hero, ...(raw.hero || {}) },
+    about: { ...TEMPLATE_DEFAULTS.about, ...(raw.about || {}) },
+    whyUs: { ...TEMPLATE_DEFAULTS.whyUs, ...(raw.whyUs || {}) },
+
+    services: Array.isArray(raw.services)
+      ? raw.services
+      : TEMPLATE_DEFAULTS.services,
+
+    products: Array.isArray(raw.products)
+      ? raw.products
+      : TEMPLATE_DEFAULTS.products,
+
+    process: Array.isArray(raw.process)
+      ? raw.process
+      : TEMPLATE_DEFAULTS.process,
+
+    footer: { ...TEMPLATE_DEFAULTS.footer, ...(raw.footer || {}) },
+  };
+}
+
+/* --------------------------------------------------
+   TEMPLATE REGISTRY
+-------------------------------------------------- */
+
+const TEMPLATE_MAP = {
+  booking: [
+    { id: "b1", name: "Hero Focused", component: BookingTemplateOne },
+    { id: "b2", name: "Services First", component: BookingTemplateTwo },
+    { id: "b3", name: "Process Driven", component: BookingTemplateThree },
+  ],
+  product: [
+    { id: "p1", name: "Featured Products", component: ProductTemplateOne },
+    { id: "p2", name: "Catalog Focused", component: ProductTemplateTwo },
+    { id: "p3", name: "Brand Story", component: ProductTemplateThree },
+  ],
+  food: [
+    { id: "f1", name: "Order First", component: FoodTemplateOne },
+    { id: "f2", name: "Menu Focused", component: FoodTemplateTwo },
+    { id: "f3", name: "Local Favorite", component: FoodTemplateThree },
+  ],
 };
 
-const emptyService = () => ({ title: "", description: "" });
+/* --------------------------------------------------
+   SYSTEM EXPLANATION COPY (websiteType + complexity)
+-------------------------------------------------- */
 
-const Editor = () => {
-  const [loading, setLoading] = useState(true);
-  const [business, setBusiness] = useState(null);
-  const [content, setContent] = useState(DEFAULT_CONTENT);
-  const [status, setStatus] = useState("");
-  const [leadStatus, setLeadStatus] = useState("");
-  const [leadForm, setLeadForm] = useState({
-    name: "",
-    contactInfo: "",
-    message: ""
-  });
+function getSystemOverview(websiteType) {
+  switch (websiteType) {
+    case "booking":
+      return "This structure is designed for businesses that need presence, appointment flow, and clear next steps — without unnecessary complexity.";
+    case "product":
+      return "This structure is designed for businesses that need presence, product or order flow, and clear ways to transact — without unnecessary complexity.";
+    default:
+      return "This structure is designed for businesses that need presence, visibility, and clear ways to be contacted — without unnecessary complexity.";
+  }
+}
 
-  const [lastSavedContent, setLastSavedContent] = useState(null);
+function getWhyThisFits(websiteType, complexity) {
+  const level =
+    complexity === "advanced"
+      ? "more capability and flexibility"
+      : complexity === "standard"
+      ? "a moderate level of structure"
+      : "clarity without overbuilding";
+  const focus =
+    websiteType === "booking"
+      ? "goals around booking and customer interaction"
+      : websiteType === "product"
+      ? "goals around products or orders"
+      : "goals around being found and building trust";
+  return `Based on your responses around ${focus}, this level gives you ${level}. You can extend or simplify later.`;
+}
 
-  const [dirty, setDirty] = useState(false);
+function getWhatThisSupports(websiteType) {
+  const base = [
+    "Clear communication of what you do",
+    "Focused customer actions (contact, inquire, or book)",
+    "A foundation that can expand later",
+  ];
+  if (websiteType === "booking") {
+    return [
+      "Clear communication of what you do",
+      "Focused booking or inquiry actions",
+      "A foundation you can extend when ready",
+    ];
+  }
+  if (websiteType === "product") {
+    return [
+      "Clear communication of what you offer",
+      "Focused ordering or inquiry actions",
+      "A foundation you can extend when ready",
+    ];
+  }
+  return [
+    "Clear communication of what you do",
+    "Focused contact and discovery",
+    "A foundation you can extend when ready",
+  ];
+}
 
-  const [validationError, setValidationError] = useState("");
+const DEFERRED_ITEMS = [
+  "Advanced automation",
+  "High-volume workflows",
+  "Complex integrations",
+];
 
-  const [leadSubmitting, setLeadSubmitting] = useState(false);
+/* --------------------------------------------------
+   COMPONENT
+-------------------------------------------------- */
 
+export default function Editor() {
   const businessId = localStorage.getItem("businessId");
 
-  useEffect(() => {
-  const load = async () => {
-  try {
-    const data = await fetchWebsite(businessId);
-    setBusiness(data.business);
+  const [loading, setLoading] = useState(true);
+  const [content, setContent] = useState(TEMPLATE_DEFAULTS);
+  const [websiteType, setWebsiteType] = useState("booking");
+  const [complexity, setComplexity] = useState("simple");
+  const [activeTemplate, setActiveTemplate] = useState(0);
 
-    const normalizedContent = {
-      ...DEFAULT_CONTENT,
-      ...(data.website?.content || {}),
-      hero: {
-        ...DEFAULT_CONTENT.hero,
-        ...(data.website?.content?.hero || {}),
-      },
-      footer: {
-        ...DEFAULT_CONTENT.footer,
-        ...(data.website?.content?.footer || {}),
-      },
-      primaryConversion: {
-        ...DEFAULT_CONTENT.primaryConversion,
-        ...(data.website?.content?.primaryConversion || {}),
-      },
+  useEffect(() => {
+    const load = async () => {
+      const data = await fetchWebsite(businessId);
+      const hero = data.website?.content?.hero || {};
+
+      setWebsiteType(data.business?.website_type || "booking");
+      setComplexity(data.business?.complexity || "simple");
+
+      setContent(
+        normalizeContent({
+          ...data.website?.content,
+          brand: { name: hero.businessName || "" },
+          hero: {
+            headline: hero.businessName || "",
+            subtext: hero.valueStatement || "",
+            cta: hero.primaryCta || "View Menu",
+          },
+        })
+      );
+      setLoading(false);
     };
 
-    setContent(normalizedContent); 
-    setLastSavedContent(JSON.stringify(normalizedContent));
-    setDirty(false);
-
-  } catch (err) {
-    setStatus(err.message);
-  } finally {
-    setLoading(false);
-  }
-};
-
-  if (businessId) {
     load();
-  } else {
-    setLoading(false);
-    setStatus("No business found. Please complete onboarding.");
-  }
-}, [businessId]);
+  }, [businessId]);
 
-useEffect(() => {
-  if (business && content) {
-    localStorage.setItem(
-      "editorState",
-      JSON.stringify({ business, content })
-    );
-  }
-}, [business, content]);
-
-useEffect(() => {
-  if (!content || !lastSavedContent) return;
-
-  const current = JSON.stringify(content);
-  setDirty(current !== lastSavedContent);
-}, [content, lastSavedContent]);
-
-useEffect(() => {
-  if (!content) return;
-
-  if (content.services.length < 3) {
-    setValidationError("Please add at least 3 services.");
-  } else if (content.services.length > 6) {
-    setValidationError("You can add up to 6 services only.");
-  } else {
-    setValidationError("");
-  }
-}, [content]);
-
-  const handleBusinessChange = (field, value) => {
-    setBusiness((prev) => ({ ...prev, [field]: value }));
-    if (field === "value_statement") {
-      setContent((prev) => ({
-        ...prev,
-        hero: { ...prev.hero, valueStatement: value }
-      }));
-    }
-    if (field === "name") {
-      setContent((prev) => ({
-        ...prev,
-        hero: { ...prev.hero, businessName: value }
-      }));
-    }
-  };
-
-  const handleServiceChange = (index, field, value) => {
-    const nextServices = content.services.map((service, i) =>
-      i === index ? { ...service, [field]: value } : service
-    );
-    setContent((prev) => ({ ...prev, services: nextServices }));
-  };
-
-  const addService = () => {
-    if (content.services.length >= 6) {
-      return;
-    }
-    setContent((prev) => ({
-      ...prev,
-      services: [...prev.services, emptyService()]
-    }));
-  };
-
-const removeService = (index) => {
-  setContent((prev) => ({
-    ...prev,
-    services: prev.services.filter((_, i) => i !== index),
-  }));
-};
-
-  const handleSave = async () => {
-  if (validationError) {
-    setStatus(validationError);
-    return;
-  }
-
-  setStatus("");
-  try {
-    await updateBusiness(businessId, {
-      name: business.name,
-      contact_method: business.contact_method,
-      desired_action: business.desired_action,
-      phone: business.phone,
-      hours: business.hours,
-      location: business.location,
-      value_statement: business.value_statement,
-      services: content.services
-    });
-
+  const save = async () => {
     await saveWebsite(businessId, content);
-
-    setStatus("Saved.");
-    setLastSavedContent(JSON.stringify(content));
-    setDirty(false);
-  } catch (err) {
-    setStatus(err?.error || err?.message || "Something went wrong.");
-  }
-};
-
-  const handleLeadSubmit = async (event) => {
-  event.preventDefault();
-  if (leadSubmitting) return;
-
-  setLeadSubmitting(true);
-  setLeadStatus("");
-
-  try {
-    await submitLead({ businessId, ...leadForm });
-    setLeadStatus("Submitted. We'll reach out soon.");
-    setLeadForm({ name: "", contactInfo: "", message: "" });
-  } catch (err) {
-    setLeadStatus(err?.error || err?.message || "Submission failed.");
-  } finally {
-    setLeadSubmitting(false);
-  }
-};
-
-
-  const handleNeedHelp = async () => {
-    setStatus("");
-    try {
-      await flagNeedHelp(businessId);
-      setStatus("We flagged your request. We'll follow up.");
-    } catch (err) {
-      setStatus(err.message);
-    }
   };
 
-  if (loading) {
-    return (
-      <div className="container">
-        <div className="card">Loading...</div>
-      </div>
-    );
-  }
+  if (loading) return <div className="container">Loading…</div>;
 
-  if (!business || !content) {
-    return (
-      <div className="container">
-        <div className="card">{status}</div>
-      </div>
-    );
-  }
+  const templates = TEMPLATE_MAP[websiteType] || TEMPLATE_MAP.booking;
+  const ActiveTemplate =
+    templates[activeTemplate]?.component || templates[0].component;
+
+  const supportsList = getWhatThisSupports(websiteType);
 
   return (
-    <div className="container">
-      <h2>Website Editor</h2>
-      <div className="editor-layout">
-        <div className="card">
-          <h3>Business Details</h3>
-          <label>
-            Business name
-            <input
-              className="input"
-              value={business.name}
-              onChange={(event) =>
-                handleBusinessChange("name", event.target.value)
-              }
-            />
-          </label>
-          <label>
-            Value statement
-            <textarea
-              className="input"
-              rows="3"
-              value={business.value_statement || ""}
-              onChange={(event) =>
-                handleBusinessChange("value_statement", event.target.value)
-              }
-            />
-          </label>
-          <label>
-            Phone
-            <input
-              className="input"
-              value={business.phone || ""}
-              onChange={(event) =>
-                handleBusinessChange("phone", event.target.value)
-              }
-            />
-          </label>
-          <label>
-            Hours
-            <input
-              className="input"
-              value={business.hours || ""}
-              onChange={(event) =>
-                handleBusinessChange("hours", event.target.value)
-              }
-            />
-          </label>
-          <label>
-            Location
-            <input
-              className="input"
-              value={business.location || ""}
-              onChange={(event) =>
-                handleBusinessChange("location", event.target.value)
-              }
-            />
-          </label>
-
-          <h3>Services (3-6)</h3>
-{content.services.length === 0 ? (
-  <p className="muted">No services added yet.</p>
-) : (
-  content?.services?.map((service, index) => (
-    <div key={index} className="card">
-      <label>
-        Service title
-        <input
-          className="input"
-          value={service.title}
-          onChange={(event) =>
-            handleServiceChange(index, "title", event.target.value)
-          }
-        />
-      </label>
-
-      <label>
-        Description
-        <textarea
-          className="input"
-          rows="2"
-          value={service.description}
-          onChange={(event) =>
-            handleServiceChange(
-              index,
-              "description",
-              event.target.value
-            )
-          }
-        />
-      </label>
-<button
-  className="button secondary"
-  onClick={() => removeService(index)}
-  disabled={content.services.length <= 3}
-  style={{ marginTop: 8 }}
->
-  Remove Service
-</button>
-    </div>
-  ))
-)}
-
-          <button className="button secondary" onClick={addService}>
-            Add Service
-          </button>
-
-     <div style={{ marginTop: 16 }}>
-        <button
-         className="button"
-         onClick={handleSave}
-         disabled={!dirty || !!validationError}
-      >
-         {dirty ? "Save Updates" : "Saved"}
-       </button>
-
-        <button
-         className="button secondary"
-         style={{ marginLeft: 12 }}
-         onClick={handleNeedHelp}
-        >
-            Need Help
-          </button>
-          </div>
-          {status && <p>{status}</p>}
-        </div>
-
-       {validationError && (
-       <p style={{ color: "#d33", marginTop: 8 }}>
-       {validationError}
+    <>
+      <div className="container editor-wrap">
+        {/* Editor: framing + review + preview only. Ends cleanly. */}
+        <header className="editor-framing">
+        <h1 className="editor-framing-title">Review Your Website Foundation</h1>
+        <p className="editor-framing-sub">
+          This page shows a representation of the system your business needs right now, based on the clarity process you just completed.
         </p>
-     )}
+      </header>
 
-     {status && <p>{status}</p>}
-
-
-        <div className="preview">
-          <section className="section hero">
-            <span className="pill">Generated Website</span>
-            <h1>{business.name}</h1>
-            <p>{content.hero.valueStatement}</p>
-            <button className="button">{content.hero.primaryCta}</button>
-          </section>
-
-          <section className="section">
-            <h2>Services</h2>
-            <div className="services">
-              {content.services.map((service, index) => (
-                <div key={`${service.title}-preview-${index}`} className="service-card">
-                  <h4>{service.title || "Service title"}</h4>
-                  <p>{service.description || "Service description"}</p>
-                </div>
+      <div className="editor-layout">
+        <div className="editor-panel card">
+          {/* 2. System level explanation panel */}
+          <section className="editor-system-panel" aria-label="System explanation">
+            <h2 className="editor-system-panel-title">System overview</h2>
+            <p className="editor-system-panel-body">
+              {getSystemOverview(websiteType)}
+            </p>
+            <h3 className="editor-system-panel-heading">Why this fits</h3>
+            <p className="editor-system-panel-body">
+              {getWhyThisFits(websiteType, complexity)}
+            </p>
+            <h3 className="editor-system-panel-heading">What this supports</h3>
+            <ul className="editor-system-panel-list">
+              {supportsList.map((item, i) => (
+                <li key={i}>{item}</li>
               ))}
-            </div>
-          </section>
-
-          <section className="section">
-            <h2>How It Works</h2>
-            <ol>
-              {content.howItWorks.map((step, index) => (
-                <li key={`${step}-${index}`}>{step}</li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="section">
-            <h2>Why Customers Trust Us</h2>
-            <ul>
-              {content.trust.map((item, index) => (
-                <li key={`${item}-${index}`}>{item}</li>
+            </ul>
+            <h3 className="editor-system-panel-heading">What’s intentionally deferred</h3>
+            <ul className="editor-system-panel-list">
+              {DEFERRED_ITEMS.map((item, i) => (
+                <li key={i}>{item}</li>
               ))}
             </ul>
           </section>
 
-          <section className="section">
-            <h2>
-              {content.primaryConversion.type === "booking"
-                ? "Request an Appointment"
-                : "Contact Us"}
-            </h2>
-            <form onSubmit={handleLeadSubmit}>
-              <label>
-                Name
-                <input
-                  className="input"
-                  value={leadForm.name}
-                  onChange={(event) =>
-                    setLeadForm((prev) => ({
-                      ...prev,
-                      name: event.target.value
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Contact Info
-                <input
-                  className="input"
-                  value={leadForm.contactInfo}
-                  onChange={(event) =>
-                    setLeadForm((prev) => ({
-                      ...prev,
-                      contactInfo: event.target.value
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Message
-                <textarea
-                  className="input"
-                  rows="3"
-                  value={leadForm.message}
-                  onChange={(event) =>
-                    setLeadForm((prev) => ({
-                      ...prev,
-                      message: event.target.value
-                    }))
-                  }
-                />
-              </label>
-              <button
-                 className="button"
-                 type="submit"
-                 disabled={leadSubmitting}
-              >
-                 {leadSubmitting ? "Submitting..." : "Submit"}
-              </button>
-            </form>
-            {leadStatus && <p>{leadStatus}</p>}
-          </section>
+          <hr />
 
-          <section className="section">
-            <h2>Footer</h2>
-            <p>Phone: {business.phone || content.footer.phone}</p>
-            <p>Hours: {business.hours || content.footer.hours}</p>
-            <p>Location: {business.location || content.footer.location}</p>
-          </section>
+          <h3 className="editor-panel-section-title">Layout options</h3>
+          <p className="editor-panel-section-note">Different ways this structure can appear.</p>
+          {templates.map((t, i) => (
+            <button
+              key={t.id}
+              className="button secondary"
+              onClick={() => setActiveTemplate(i)}
+            >
+              {t.name}
+            </button>
+          ))}
+
+          <hr />
+
+          <EditorContentPanel content={content} setContent={setContent} />
+
+          <hr />
+
+          <button type="button" className="button" onClick={save}>
+            Save refinements
+          </button>
+
+          <a
+            className="button secondary"
+            style={{ marginTop: 12, display: "inline-block" }}
+            href={`http://localhost:3001/api/export/${businessId}`}
+          >
+            Export this structure
+          </a>
+        </div>
+
+        <div className="preview-wrap">
+          <p className="editor-preview-label">
+            This is how the system appears when applied — a representation of the foundation, not a final delivery.
+          </p>
+          <div className="preview">
+            <header className="site-header">
+              <strong>{content.brand.name}</strong>
+              <nav>
+                <Link to="/">Home</Link>
+                <Link to="/about">About</Link>
+                <Link to="/services">Services</Link>
+                <Link to="/contact">Contact</Link>
+              </nav>
+            </header>
+
+            <PreviewRouter
+              Template={ActiveTemplate}
+              content={content}
+              complexity={complexity}
+            />
+
+            <footer className="site-footer">
+              © {new Date().getFullYear()} {content.brand.name}
+            </footer>
+          </div>
         </div>
       </div>
-    </div>
-  );
-};
 
-export default Editor;
+      {/* Handoff: outside editor, below preview. Reached by scrolling. */}
+      <section className="handoff-section" aria-label="After the review">
+        <div className="container handoff-inner">
+          <p className="handoff-grounding">
+            You’ve reviewed the foundation above. This structure can be implemented independently, reviewed and implemented with support, or extended into deeper systems later. Nothing here locks you in — it’s a starting point that can evolve as your needs do.
+          </p>
+          <h2 className="editor-handoff-title">Ways Teams Typically Move Forward From Here</h2>
+          <p className="editor-handoff-intro">
+            Different teams are at different readiness levels. Each of these is a valid next step — choose what feels right for you.
+          </p>
+          <p className="handoff-partner-context">
+            J&J Systems Group is a systems-focused partner that works with businesses at different stages. Your timing and choice of path are respected — no pressure to decide now.
+          </p>
+
+        <div className="editor-handoff-pathways">
+          <div className="editor-handoff-pathway">
+            <h3 className="editor-handoff-pathway-title">Review this foundation together</h3>
+            <p className="editor-handoff-pathway-body">
+              Some teams prefer to walk through their foundation with a systems partner, ask questions, and confirm assumptions before implementing anything. No commitment — just discussion.
+            </p>
+            <a
+              href={JJ_SITE_URL}
+              className="editor-handoff-link"
+              rel="noopener noreferrer"
+            >
+              Start a conversation
+            </a>
+          </div>
+
+          <div className="editor-handoff-pathway">
+            <h3 className="editor-handoff-pathway-title">Have this foundation implemented with support</h3>
+            <p className="editor-handoff-pathway-body">
+              Some businesses choose to have this structure implemented and managed so they can stay focused on operations while the system is handled for them. Partnership, not purchase.
+            </p>
+            <a
+              href={JJ_SITE_URL}
+              className="editor-handoff-link"
+              rel="noopener noreferrer"
+            >
+              Reach out
+            </a>
+          </div>
+
+          <div className="editor-handoff-pathway">
+            <h3 className="editor-handoff-pathway-title">Use this as a reference and revisit later</h3>
+            <p className="editor-handoff-pathway-body">
+              This foundation can be saved, reviewed internally, or revisited as the business grows or priorities shift. No contact required — this is a valid and common choice.
+            </p>
+            <p className="editor-handoff-pathway-note">You can export this structure above and return to it anytime.</p>
+          </div>
+
+          <div className="editor-handoff-pathway">
+            <h3 className="editor-handoff-pathway-title">Ask a quick question</h3>
+            <p className="editor-handoff-pathway-body">
+              Some users simply want to clarify one detail or confirm an assumption before deciding what to do next. A short email or conversation is enough.
+            </p>
+            <a
+              href={JJ_CONTACT_EMAIL}
+              className="editor-handoff-link"
+            >
+              Email a question
+            </a>
+          </div>
+        </div>
+        </div>
+      </section>
+    </>
+  );
+}
